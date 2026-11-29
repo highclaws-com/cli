@@ -381,3 +381,10 @@ walking up from the current directory to the repo root that contains
 `secrets/cli.json`, and reads environment values from `config.env` with
 `secrets/config.env` overriding it. Run `admin` from anywhere inside that
 checkout (or pass `--root <dir>` to point at one explicitly).
+
+Use `--services` with one or more space-separated service names to update each
+Swarm service to the latest image for its configured tag.
+
+```sh
+hc admin deploy --services ui_landing ui_console
+```
