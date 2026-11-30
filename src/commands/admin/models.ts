@@ -2,10 +2,16 @@ import { createHash, randomBytes } from "node:crypto"
 import fs from "node:fs"
 import path from "node:path"
 import { Command } from "commander"
+import dayjs from "dayjs"
+import relativeTime from "dayjs/plugin/relativeTime"
 import diff from "microdiff"
 import { AdminContext, extractEnv } from "../../config"
 import { escapeShell, run, runCapture, SSH_OPTS } from "../../exec"
-import { swarmExec } from "../../swarm-exec"
+import { ssh, swarmExec } from "../../swarm-exec"
+
+dayjs.extend(relativeTime)
+
+const LAST_TRY_MINUTES = 10
 
 interface ModelsOptions {
   contextLength?: boolean
@@ -318,18 +324,27 @@ export function registerModels(admin: Command, getCtx: () => AdminContext): void
       ].join("\n"))
       const lines = stdout.trim().split("\n")
       for (const pool of pools) {
-        const cooling = await activeCooldownAuthIds(getCtx(), pool)
+        const [cooling, tries] = await Promise.all([
+          activeCooldownAuthIds(getCtx(), pool),
+          lastTries(getCtx(), pool)
+        ])
         printPool(
           pool,
           lines.filter((l) => l.startsWith(`${pool} `)).map((l) => l.slice(pool.length + 1)),
-          cooling
+          cooling,
+          tries
         )
       }
     })
 }
 
 // Prints one pool's table from its answer lines, e.g. "10.0.2.75 config {...}".
-function printPool(pool: string, lines: string[], coolingAuthIds: Set<string>): void {
+function printPool(
+  pool: string,
+  lines: string[],
+  coolingAuthIds: Set<string>,
+  tries: Map<string, string>
+): void {
   // Per credential or provider key, e.g. "command code goat user_4…rNsV"
   // (provider keys masked), the counts each replica IP holds for it.
   const rows: Record<string, Record<string, RequestCounts>> = {}
@@ -416,7 +431,8 @@ function printPool(pool: string, lines: string[], coolingAuthIds: Set<string>): 
   console.log([
     "",
     `[ ${pool} ] ${configState}`,
-    "NAME".padEnd(width) + ips.map((ip) => ip.padEnd(24)).join("") + "LAST 200 MIN"
+    "NAME".padEnd(width) + ips.map((ip) => ip.padEnd(24)).join("") +
+      "LAST 200 MIN".padEnd(24) + "LAST TRY"
   ].join("\n"))
   console.log("global_cooling".padEnd(width) + ips.map((ip) =>
     (configs[ip]["disable-cooling"] ? "off" : "on").padEnd(24)
@@ -447,8 +463,30 @@ function printPool(pool: string, lines: string[], coolingAuthIds: Set<string>): 
       all.some((c) => c.recent_requests[b].failed > 0) ? "x"
         : all.some((c) => c.recent_requests[b].success > 0) ? "+" : "."
     ).join("")
-    console.log(name.padEnd(width) + cells.join("") + bar)
+    const cooling = all.some((c) =>
+      !c.disabled && (c.cooling || coolingAuthIds.has(c.authId ?? ""))
+    )
+    const lastTry = all[0].authId && tries.get(all[0].authId)
+    const age = !cooling ? ""
+      : lastTry ? dayjs(lastTry).fromNow()
+        : `> ${LAST_TRY_MINUTES} minutes ago`
+    console.log(name.padEnd(width) + cells.join("") + bar.padEnd(24) + age)
   }
+}
+
+async function lastTries(ctx: AdminContext, pool: string): Promise<Map<string, string>> {
+  const manager = ctx.adminConfig.swarm!.find((node) => node.manager)!
+  const docker = manager.ssh_usr === "root" ? "docker" : "sudo docker"
+  const { stdout } = await ssh(ctx.root, manager,
+    `${docker} service ps -q --filter desired-state=running swarm-1_${pool}` +
+      ` | xargs -n1 ${docker} service logs --raw --timestamps --since ${LAST_TRY_MINUTES}m 2>&1` +
+      " | grep 'session-affinity:.* auth=.* provider='"
+  )
+  const tries = new Map<string, string>()
+  for (const [, time, id] of stdout.matchAll(/^(\S+) .* auth=(.+?) provider=/gm)) {
+    if (time > (tries.get(id) ?? "")) tries.set(id, time)
+  }
+  return tries
 }
 
 // The auth IDs with an unexpired persisted cooldown, from the pool's

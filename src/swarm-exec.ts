@@ -2,7 +2,7 @@ import path from "node:path"
 import { AdminContext, SshTarget } from "./config"
 import { runCapture, SSH_OPTS } from "./exec"
 
-function ssh(root: string, node: SshTarget, command: string) {
+export function ssh(root: string, node: SshTarget, command: string) {
   return runCapture("ssh", [
     ...SSH_OPTS,
     "-i", path.join(root, node.ssh_key), `${node.ssh_usr}@${node.ip}`, command
