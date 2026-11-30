@@ -68,7 +68,7 @@ hc sandbox create <tier> <name> --model <connector-id>
 # recover the files of a deleted sandbox into a new one, or delete them for good
 hc sandbox ls-recoverable
 hc sandbox rm-recoverable <id>
-hc sandbox create <tier> <name> --recover <id> --restore-agents
+hc sandbox create <tier> <name> --recover <id> --restore agents
 # or return at once and check a job later
 hc sandbox create <tier> <name> --detach
 hc sandbox job <job-id>

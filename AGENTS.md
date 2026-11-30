@@ -144,7 +144,7 @@ sandbox wait until the change is applied, printing progress on stderr.
 hc sandbox create <tier> <name> [--model <connector-id>] [--timezone <tz>] [--detach]
 hc sandbox ls-recoverable
 hc sandbox rm-recoverable <id> --force
-hc sandbox create <tier> <name> --recover <id> [--restore-agents] [--restore-browser]
+hc sandbox create <tier> <name> --recover <id> [--restore <kind>...]
 hc sandbox job <job-id> [--wait]
 hc sandbox rm <id> --force
 hc sandbox rename <id> <new-name>
@@ -158,8 +158,8 @@ hc sandbox timezone <id> <tz>
 `rm` asks for confirmation unless `--force` is given.
 
 `ls-recoverable` lists deleted sandboxes whose files were kept; `create --recover`
-attaches one's files to the new sandbox, and the two restore options also
-bring back its agents or browser backup when the list shows one.
+attaches one's files to the new sandbox, and `--restore agents browser databases`
+also brings back those of its backups that the list shows.
 
 `<tier>` is a TIER from `hc sandbox ls-tiers`, which also shows the units each
 one costs. Before creating, check `hc account quota`: the tier's units must fit

@@ -154,19 +154,17 @@ async function create(
     timezone?: string
     detach?: boolean
     recover?: string
-    restoreAgents?: boolean
-    restoreBrowser?: boolean
+    restore?: string[]
   }
 ): Promise<void> {
-  if ((options.restoreAgents || options.restoreBrowser) && !options.recover) {
-    throw new Error("--restore-agents and --restore-browser need --recover <id>")
+  if (options.restore && !options.recover) {
+    throw new Error("--restore needs --recover <id>")
   }
   const query = new URLSearchParams()
   if (options.timezone) query.set("timezone", options.timezone)
   if (options.recover) query.set("recover_storage", options.recover)
   const data = await apiJson(`${PROVISION_API}/job/${tier}/${name}?${query}`, "POST", {
-    restore_agents: Boolean(options.restoreAgents),
-    restore_browser: Boolean(options.restoreBrowser),
+    restore: options.restore ?? [],
     init_agents: [{
       id: "default",
       display_name: null,
@@ -208,13 +206,14 @@ async function recoverable(
     // Backup times are in milliseconds; none means there is no such backup.
     const time = (ms?: number) => ms ? new Date(ms).toISOString() : undefined
     printRows(
-      ["ID", "NAME", "DELETED", "AGENTS-BACKUP", "BROWSER-BACKUP"],
+      ["ID", "NAME", "DELETED", "AGENTS-BACKUP", "BROWSER-BACKUP", "DATABASES-BACKUP"],
       data.items.map((item: any) => [
         item.provision_id,
         item.name,
         item.created_at,
         time(item.backups?.agents),
-        time(item.backups?.browser)
+        time(item.backups?.browser),
+        time(item.backups?.databases)
       ])
     )
     printPage(page, limit, data.total_records)
@@ -648,8 +647,7 @@ export function registerSandbox(program: Command): void {
     .option("--model <connector-id>", "model connector for the default agent")
     .option("--timezone <tz>", "sandbox timezone, e.g. Asia/Shanghai")
     .option("--recover <id>", "attach the kept files of a deleted sandbox from `hc sandbox ls-recoverable`")
-    .option("--restore-agents", "with --recover: restore its agents backup")
-    .option("--restore-browser", "with --recover: restore its browser backup")
+    .option("--restore <kind...>", "with --recover: restore its backups of these kinds: agents, browser, databases")
     .option("--detach", "return at once; check progress with `hc sandbox job`")
     .option("--json", "print the API response JSON")
     .action(create)
