@@ -11,7 +11,7 @@ import { ssh, swarmExec } from "../../swarm-exec"
 
 dayjs.extend(relativeTime)
 
-const LAST_TRY_MINUTES = 10
+const LAST_TRY_MINUTES = 30
 
 interface ModelsOptions {
   contextLength?: boolean
@@ -432,7 +432,7 @@ function printPool(
     "",
     `[ ${pool} ] ${configState}`,
     "NAME".padEnd(width) + ips.map((ip) => ip.padEnd(24)).join("") +
-      "LAST 200 MIN".padEnd(24) + "LAST TRY"
+      "LAST 200 MIN".padEnd(24) + `LAST RETRY ${LAST_TRY_MINUTES} MIN`
   ].join("\n"))
   console.log("global_cooling".padEnd(width) + ips.map((ip) =>
     (configs[ip]["disable-cooling"] ? "off" : "on").padEnd(24)
