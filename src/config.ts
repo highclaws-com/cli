@@ -80,12 +80,6 @@ export function saveExecutable(executable: string, data: Uint8Array): void {
   fs.renameSync(`${executable}.new`, executable)
 }
 
-// Saved `hc safe-expose` and `hc safe-forward` endpoint, reused until
-// `--reset` asks for a new one.
-export interface ReverseSshConfig {
-  endpoint: string
-}
-
 export interface ProxyConfig {
   endpoint: string
   serverPublicKey: string
@@ -97,7 +91,9 @@ export interface UserConfig {
   domain?: string
   auth?: AuthConfig
   proxy?: ProxyConfig
-  reverse_ssh?: ReverseSshConfig
+  // Saved `hc safe-expose` and `hc safe-forward` endpoint, reused until
+  // `--reset` asks for a new one.
+  reverse_ssh?: Record<string, string>
   sync_token?: Record<string, string>
 }
 
