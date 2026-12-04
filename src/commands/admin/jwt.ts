@@ -155,5 +155,9 @@ export function registerJwt(admin: Command, getCtx: () => AdminContext): void {
       }
       await loginBrowser(body.token, opts.hijackKey, opts.hijackDomain, opts.openUrl)
       console.log(`Logged in: ${opts.openUrl}`)
+      console.log(
+        "After closing the browser, free its profile: " +
+        `rm -rf ${path.join(os.tmpdir(), `${APP_NAME}-browser-*`)}`
+      )
     })
 }
