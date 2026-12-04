@@ -174,11 +174,11 @@ func show() {
 
 func trayIcon() []byte {
 	if runtime.GOOS != "windows" {
-		return clawNormal
+		return clawTray
 	}
 	header := []byte{0, 0, 1, 0, 1, 0, 0, 0, 0, 0, 1, 0, 32, 0, 0, 0, 0, 0, 22, 0, 0, 0}
-	binary.LittleEndian.PutUint32(header[14:], uint32(len(clawNormal)))
-	return append(header, clawNormal...)
+	binary.LittleEndian.PutUint32(header[14:], uint32(len(clawTray)))
+	return append(header, clawTray...)
 }
 
 func onReady() {

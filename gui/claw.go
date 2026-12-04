@@ -16,6 +16,9 @@ import (
 //go:embed assets/cute-claw-normal.png
 var clawNormal []byte
 
+//go:embed assets/cute-claw-tray.png
+var clawTray []byte
+
 //go:embed assets/cute-claw-username.png
 var clawUsername []byte
 
