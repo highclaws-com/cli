@@ -1,5 +1,6 @@
 import fs from "node:fs"
 import { spawn } from "node:child_process"
+import { createHash } from "node:crypto"
 import { once } from "node:events"
 import os from "node:os"
 import path from "node:path"
@@ -70,7 +71,8 @@ async function safeExpose(
         updateUserConfig("reverse_ssh", { ...getUserConfig("reverse_ssh"), [key]: endpoint })
       }
       // SSH login resets the retry delay. If the tunnel drops, the loop starts it again.
-      await runTunnel(helper, endpoint, () => { wait = 1000 })
+      await runTunnel(helper, endpoint, () => { wait = 1000 },
+        createHash("sha256").update(key).digest("hex"))
     } catch (e) {
       console.error(`error: ${(e as Error).message}`)
     }
@@ -84,7 +86,9 @@ async function safeExpose(
 // The endpoint decodes to JSON with the client's SSH key ("key"), the sandbox
 // host key ("host_key"), and the client's sandbox port ("port"). `onLogin` is
 // called once ssh logs in, and again when it ends without error.
-async function runTunnel(helper: string, endpoint: string, onLogin?: () => void): Promise<void> {
+async function runTunnel(
+  helper: string, endpoint: string, onLogin?: () => void, namespace = ""
+): Promise<void> {
   const helperPath = helper.split(path.sep).join("/")
   const quotedHelper = process.platform === "win32"
     ? `"${helperPath}"`
@@ -93,7 +97,7 @@ async function runTunnel(helper: string, endpoint: string, onLogin?: () => void)
   // Re-encode transport fields so ProxyCommand receives no shell syntax or SSH keys.
   // ssh passes its environment to ProxyCommand, keeping the value out of argv.
   const TUNNEL = tunnelValue(decoded, REVERSE_SSH_PORT)
-  const dir = path.join(USER_CACHE_DIR, "safe-expose")
+  const dir = path.join(USER_CACHE_DIR, "safe-expose", namespace)
   const keyFile = path.join(dir, "key")
   const knownHostsFile = path.join(dir, "known_hosts")
   fs.mkdirSync(dir, { recursive: true })
