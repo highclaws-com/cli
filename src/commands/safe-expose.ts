@@ -29,17 +29,17 @@ export function tunnelValue(decoded: any, port: number): string {
 const RETRY_MAX_MS = 10 * 60 * 1000
 
 // Reverse-forwards the sandbox's 127.0.0.1:<port> to this computer's sshd on
-// port 22. With a sandbox name, it reconnects forever with a fresh endpoint,
+// port 22. With a sandbox name, it reconnects forever with the saved endpoint,
 // waiting 1s, 2s, 4s... up to 10 min; a login resets the wait.
 async function safeExpose(
   sandbox: string | undefined,
   tunnel: string | undefined,
   options: { reset?: boolean; printDefaultName?: boolean; id?: boolean }
 ): Promise<void> {
-  const defaultName = os.hostname().toLowerCase().replace(/[^a-z0-9-]+/g, "-")
+  const hostname = os.hostname().toLowerCase().replace(/[^a-z0-9-]+/g, "-")
     .replace(/^-+/, "").slice(0, 32) || "localhost"
   if (options.printDefaultName) {
-    console.log(defaultName)
+    console.log(hostname)
     return
   }
   const helper = siblingBin("hc-proxy")
@@ -52,11 +52,24 @@ async function safeExpose(
       console.error(`Saved endpoint to ${USER_CONFIG_PATH}`)
     })
   }
+  let sandboxId = options.id ? sandbox : undefined
+  let endpoint: string | undefined
   let wait = 1000
   while (true) {
     try {
-      const id = options.id ? sandbox : await sandboxIdByName(sandbox)
-      const endpoint = await tunnelEndpoint(id, tunnel ?? defaultName)
+      // `hc safe-expose HC-HQ laptop` asks the server for HC-HQ's sandbox ID, for example 812.
+      // `hc safe-expose --id 812 laptop` uses 812 directly.
+      if (sandboxId === undefined) {
+        sandboxId = await sandboxIdByName(sandbox)
+      }
+      const key = `${sandboxId}:${tunnel ?? hostname}`
+      // --reset skips the saved endpoint. Reconnects reuse the endpoint already in memory.
+      if (!endpoint && !options.reset) endpoint = getUserConfig("reverse_ssh")?.[key]
+      if (!endpoint) {
+        endpoint = await tunnelEndpoint(sandboxId, tunnel ?? hostname)
+        updateUserConfig("reverse_ssh", { ...getUserConfig("reverse_ssh"), [key]: endpoint })
+      }
+      // SSH login resets the retry delay. If the tunnel drops, the loop starts it again.
       await runTunnel(helper, endpoint, () => { wait = 1000 })
     } catch (e) {
       console.error(`error: ${(e as Error).message}`)
@@ -167,7 +180,7 @@ export function registerSafeExpose(program: Command): void {
       "let the sandbox reach this computer's SSH server (port 22); with a sandbox " +
         "name, keep reconnecting as tunnel <tunnel> (default: this hostname)"
     )
-    .option("--reset", "ask for a new endpoint instead of the saved one")
+    .option("--reset", "use a new endpoint instead of the saved one")
     .option("--print-default-name", "print the default tunnel name and exit")
     .option("--id", "<sandbox> is the sandbox's provision_id instead of its name")
     .action(safeExpose)

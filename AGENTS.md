@@ -342,8 +342,9 @@ affect it; `hc-gui` starts tunnels this way:
 hc safe-expose --id <id> my-laptop
 ```
 
-It fetches a fresh endpoint on each try and reconnects after any failure,
-waiting 1s, 2s, 4s… up to 10 min, so it can run on startup. Stop it:
+It saves the endpoint for that sandbox ID and tunnel name and reuses it on
+reconnect. Use `--reset` to fetch a replacement. Retries wait 1s, 2s, 4s…
+up to 10 min. Stop it:
 
 ```sh
 pkill -f safe-expose
