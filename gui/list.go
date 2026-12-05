@@ -235,7 +235,13 @@ func (l *sandboxList) tunnelRow(key [2]string, connected bool, p *process.Proces
 		}
 		delete(l.stopping, key)
 		toggle.Enable()
-		if !running {
+		if !running && connected {
+			// For example, another computer is connected as "laptop" and already uses this tunnel's port.
+			toggle.SetText(L("Connected"))
+			toggle.SetIcon(linkIcon)
+			toggle.Importance = widget.MediumImportance
+			toggle.Disable()
+		} else if !running {
 			toggle.SetText(L("Connect"))
 			toggle.SetIcon(linkIcon)
 			toggle.Importance = widget.MediumImportance
