@@ -13,10 +13,10 @@ async function safeForward(
   port: string,
   options: { reset?: boolean }
 ): Promise<void> {
-  let endpoint = options.reset ? undefined : getUserConfig("reverse_ssh")?.endpoint
+  let endpoint = options.reset ? undefined : getUserConfig("reverse_ssh")?.[""]
   if (!endpoint) {
     endpoint = (await askSecrets(["Endpoint"]))[0]
-    updateUserConfig("reverse_ssh", { endpoint })
+    updateUserConfig("reverse_ssh", { ...getUserConfig("reverse_ssh"), "": endpoint })
     console.error(`Saved endpoint to ${USER_CONFIG_PATH}`)
   }
   const decoded = JSON.parse(

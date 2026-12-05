@@ -45,10 +45,10 @@ async function safeExpose(
   const helper = siblingBin("hc-proxy")
   fs.accessSync(helper, fs.constants.X_OK)
   if (!sandbox) {
-    const saved = options.reset ? undefined : getUserConfig("reverse_ssh")?.endpoint
+    const saved = options.reset ? undefined : getUserConfig("reverse_ssh")?.[""]
     const endpoint = saved ?? (await askSecrets(["Endpoint"]))[0]
     return runTunnel(helper, endpoint, () => {
-      updateUserConfig("reverse_ssh", { endpoint })
+      updateUserConfig("reverse_ssh", { ...getUserConfig("reverse_ssh"), "": endpoint })
       console.error(`Saved endpoint to ${USER_CONFIG_PATH}`)
     })
   }
