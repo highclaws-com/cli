@@ -141,9 +141,9 @@ export function registerDeploy(admin: Command, getCtx: () => AdminContext): void
           throw new Error("no src_path on the manager swarm node in secrets/cli.json")
         }
         const gitCmd = [
-          "git fetch --depth=1 origin deploy",
-          "git checkout -B deploy origin/deploy",
-          "git submodule update --init --recursive --recommend-shallow"
+          "git fetch --depth=1 --no-recurse-submodules origin deploy",
+          "git checkout --no-recurse-submodules -B deploy origin/deploy",
+          "git submodule update --init --depth=1"
         ].join(" && ")
         // Update the checkout on every swarm node, not just the manager: bind
         // mounts read from the disk of the node running the task. All nodes are
