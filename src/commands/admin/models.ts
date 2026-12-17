@@ -12,6 +12,7 @@ import { ssh, swarmExec } from "../../swarm-exec"
 dayjs.extend(relativeTime)
 
 const LAST_TRY_MINUTES = 30
+const MODEL_REGISTRY_URL = "https://models.dev/api.json"
 
 interface ModelsOptions {
   contextLength?: boolean
@@ -223,6 +224,34 @@ export function registerModels(admin: Command, getCtx: () => AdminContext): void
       )
       if (rc !== 0) {
         throw new Error(`scripts/update_models.py failed (exit ${rc})`)
+      }
+    })
+
+  models
+    .command("find-model-providers")
+    .description("list the models.dev <provider>/<model> IDs whose model ID contains <query>, for the Token field of admin (uid=1) models")
+    .argument("<query>", "case-insensitive part of the model ID, e.g. hy4")
+    .action(async (query: string) => {
+      const res = await fetch(MODEL_REGISTRY_URL)
+      if (!res.ok) {
+        throw new Error(`request failed: HTTP ${res.status} ${res.statusText}`)
+      }
+      const registry = await res.json() as Record<string, {
+        models: Record<string, {
+          limit?: { context?: number }
+          cost?: { input?: number; output?: number }
+        }>
+      }>
+      for (const [providerId, provider] of Object.entries(registry)) {
+        for (const [modelId, model] of Object.entries(provider.models)) {
+          if (modelId.toLowerCase().includes(query.toLowerCase())) {
+            console.log(
+              `${providerId}/${modelId}`.padEnd(50) +
+              ` context=${model.limit?.context}` +
+              ` input=${model.cost?.input} output=${model.cost?.output}`
+            )
+          }
+        }
       }
     })
 
