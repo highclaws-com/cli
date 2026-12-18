@@ -146,7 +146,7 @@ hc sandbox ls-recoverable
 hc sandbox rm-recoverable <id> --force
 hc sandbox create <tier> <name> --recover <id> [--restore <kind>...]
 hc sandbox job <job-id> [--wait]
-hc sandbox rm <id> --force
+hc sandbox rm <id> [--preserve-bkt <true|false>] --force
 hc sandbox rename <id> <new-name>
 hc sandbox usage <id>
 hc sandbox ls-agents <id>
@@ -155,7 +155,8 @@ hc sandbox timezone <id> <tz>
 ```
 
 `create --detach` returns at once with the job IDs to pass to `hc sandbox job`.
-`rm` asks for confirmation unless `--force` is given.
+`rm` asks for confirmation unless `--force` is given. It deletes backup storage
+by default; `--preserve-bkt true` keeps it.
 
 `ls-recoverable` lists deleted sandboxes whose files were kept; `create --recover`
 attaches one's files to the new sandbox, and `--restore agents browser databases`

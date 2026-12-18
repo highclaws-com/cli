@@ -86,7 +86,7 @@ hc sandbox timezone <id> Asia/Shanghai
 hc sandbox rename <id> <new-name>
 hc sandbox usage <id>
 hc sandbox ls-agents <id>
-hc sandbox rm <id>
+hc sandbox rm <id> [--preserve-bkt <true|false>]
 # send a message to the sandbox agent and print its reply
 hc sandbox msg <host> "pause my daily report job"
 # show the last file backup, or start one now

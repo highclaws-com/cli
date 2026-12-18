@@ -1,6 +1,6 @@
 import crypto from "node:crypto"
 import fs from "node:fs"
-import { Argument, Command } from "commander"
+import { Argument, Command, Option } from "commander"
 import { APP_DOMAIN } from "../config"
 import { apiFetch, apiJson, apiRequest, hostBase } from "../api"
 import {
@@ -231,9 +231,14 @@ async function recoverableRm(
   output(options, data, () => console.log(`deleted the kept files of ${id}`))
 }
 
-async function rm(id: string, options: OutputOptions & { force?: boolean }): Promise<void> {
+async function rm(
+  id: string,
+  options: OutputOptions & { force?: boolean; preserveBkt: string }
+): Promise<void> {
   if (!options.force) await confirm(`Delete sandbox ${id}?`)
-  const data = await apiJson(`${PROVISION_API}/provision/${id}`, "DELETE")
+  const data = await apiJson(
+    `${PROVISION_API}/provision/${id}?preserve_bkt=${options.preserveBkt}`, "DELETE"
+  )
   await waitJob(data.delete_job_id)
   output(options, data, () => console.log(`deleted ${id}`))
 }
@@ -662,6 +667,8 @@ export function registerSandbox(program: Command): void {
   sandbox
     .command("rm <id>")
     .description("delete a sandbox")
+    .addOption(new Option("--preserve-bkt <true|false>", "keep backup storage")
+      .choices(["true", "false"]).default("false"))
     .option("--force", "do not ask for confirmation")
     .option("--json", "print the API response JSON")
     .action(rm)
@@ -767,7 +774,7 @@ Each item is <agent-id>:<display name>=<id>,<id>. Other agents are left as they 
 
   sandbox
     .command("rm-client <id> <name>")
-    .description("revoke a client's key and disconnect it")
+    .description("revoke a Safe Connect client's key and disconnect it")
     .option("--force", "do not ask for confirmation")
     .action(rmClient)
 
