@@ -83,6 +83,7 @@ export function saveExecutable(executable: string, data: Uint8Array): void {
 export interface ProxyConfig {
   endpoint: string
   serverPublicKey: string
+  presharedKey?: string
   privateKey: string
   publicKey: string
 }

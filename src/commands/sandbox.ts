@@ -4,7 +4,8 @@ import { Argument, Command, Option } from "commander"
 import { APP_DOMAIN } from "../config"
 import { apiFetch, apiJson, apiRequest, hostBase } from "../api"
 import {
-  OutputOptions, byteSize, checkPage, confirm, output, pageNumber, printPage, printRows
+  OutputOptions, askSecrets, byteSize, checkPage, confirm, output, pageNumber, printPage,
+  printRows
 } from "../output"
 import { DEFAULT_PAGE_SIZE } from "./connector"
 
@@ -604,11 +605,18 @@ async function egressGet(host: string, switchStatus?: boolean): Promise<void> {
 }
 
 // Turn cloud egress on/off, optionally registering the client public key first.
-async function egressSet(host: string, action: string, publicKey?: string): Promise<void> {
+async function egressSet(
+  host: string, action: string, options: { publicKey?: string; presharedKey?: boolean }
+): Promise<void> {
   if (action === "on") {
-    if (publicKey) {
+    if (options.publicKey) {
       const connectUrl = `${hostBase(host)}/mgr/api/v1/browser/egress-connect`
-      console.log(await apiRequest(connectUrl, "POST", { public_key: publicKey }))
+      const presharedKey = options.presharedKey
+        ? (await askSecrets(["WireGuard Preshared Key"]))[0]
+        : undefined
+      console.log(await apiRequest(connectUrl, "POST", {
+        public_key: options.publicKey, preshared_key: presharedKey
+      }))
     }
     console.log(await apiRequest(`${hostBase(host)}/mgr/api/v1/browser/egress-switch`, "PUT"))
   } else if (action === "off") {
@@ -818,7 +826,6 @@ Each item is <agent-id>:<display name>=<id>,<id>. Other agents are left as they 
     .command("set <host> <action>")
     .description("turn cloud egress on or off (action: on|off)")
     .option("--public-key <key>", "register this WireGuard client public key first")
-    .action((host: string, action: string, options: { publicKey?: string }) =>
-      egressSet(host, action, options.publicKey)
-    )
+    .option("--preshared-key", "with --public-key, ask for the WireGuard preshared key too")
+    .action(egressSet)
 }

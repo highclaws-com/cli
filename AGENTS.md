@@ -409,11 +409,15 @@ ID=$(hc sandbox get-id HC-HQ)
 HOST=$(hc sandbox get-host $ID)
 ENDPOINT=$(hc sandbox inspect $ID | jq -r '.provision | "\(.ProvisionProxy_result.upstream_ip):\(.mapped_ports.wireguard)"')
 SANDBOX_KEY=$(hc sandbox egress get $HOST | jq -r .wg_local_public_key)
+PSK=$(openssl rand -base64 32)
 KEY=$(mktemp)
-hc proxy --quiet --endpoint "$ENDPOINT" --sandbox-key "$SANDBOX_KEY" > "$KEY" &
+echo "$PSK" | hc proxy --quiet --endpoint "$ENDPOINT" --sandbox-key "$SANDBOX_KEY" --preshared-key > "$KEY" &
 sleep 3
-hc sandbox egress set $HOST on --public-key $(cat "$KEY")
+echo "$PSK" | hc sandbox egress set $HOST on --public-key $(cat "$KEY") --preshared-key
 ```
+
+If `hc sandbox egress get <host>` shows no `has_preshared_key`, the sandbox does
+not support a preshared key: leave out both `--preshared-key` options.
 
 ### Disable
 

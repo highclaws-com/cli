@@ -23,6 +23,7 @@ function generateKeypair(helper: string): Pick<ProxyConfig, "privateKey" | "publ
 async function proxy(
   options: {
     reset: boolean; quiet?: boolean; endpoint?: string; sandboxKey?: string
+    presharedKey?: boolean
   }
 ): Promise<void> {
   const helper = siblingBin("hc-proxy")
@@ -32,14 +33,18 @@ async function proxy(
   // asked in one go, so piped lines are not lost between them.
   let endpoint = options.endpoint ?? saved?.endpoint
   let serverPublicKey = options.sandboxKey ?? saved?.serverPublicKey
+  let presharedKey = serverPublicKey === saved?.serverPublicKey ? saved?.presharedKey : undefined
   const labels = [
     ...(endpoint ? [] : ["Server WireGuard Endpoint"]),
     ...(serverPublicKey ? [] : ["Sandbox WireGuard Public Key"])
   ]
-  if (labels.length) {
-    const answers = await askSecrets(labels)
+  if (labels.length || options.presharedKey) {
+    const answers = await askSecrets([
+      ...labels, "WireGuard Preshared Key (empty if the web UI shows none)"
+    ])
     if (!endpoint) endpoint = answers.shift()
     if (!serverPublicKey) serverPublicKey = answers.shift()
+    presharedKey = answers.shift()
   }
   if (!endpoint || !serverPublicKey) {
     throw new Error("the endpoint and the sandbox key are both required")
@@ -47,7 +52,8 @@ async function proxy(
   const config: ProxyConfig = {
     ...(saved ?? generateKeypair(helper)),
     endpoint,
-    serverPublicKey
+    serverPublicKey,
+    presharedKey
   }
   updateUserConfig("proxy", config)
 
@@ -85,6 +91,7 @@ export function registerProxy(program: Command): void {
     .option("--reset", "reset the saved configuration and client key")
     .option("--endpoint <ip:port>", "the Server WireGuard Endpoint, used instead of the saved one")
     .option("--sandbox-key <key>", "the Sandbox WireGuard Public Key, used instead of the saved one")
+    .option("--preshared-key", "ask for the WireGuard Preshared Key, replacing the saved one")
     .option("--quiet", "print only the Client WireGuard Public Key on stdout")
     .action(proxy)
 }

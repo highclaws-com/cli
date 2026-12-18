@@ -116,8 +116,8 @@ hc sync rsync -ar rsync://rsync@<upstream_ip>:<port>/data/<worktree> ./dir
 hc sync --token
 ```
 
-Secrets (the endpoint, the sync token, connector keys) are asked for, not
-passed as arguments; see Secret values in [AGENTS.md](AGENTS.md).
+Secrets (the endpoint, the sync token, the preshared key, connector keys) are
+asked for, not passed as arguments; see Secret values in [AGENTS.md](AGENTS.md).
 `<host>` is the HOST column of `hc sandbox ls`. The CLI adds the domain.
 
 The user config file (`~/.config/highclaws/config.json` on Linux) can set

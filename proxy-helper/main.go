@@ -32,6 +32,7 @@ type keypair struct {
 type proxyConfig struct {
 	Endpoint        string `json:"endpoint"`
 	ServerPublicKey string `json:"serverPublicKey"`
+	PresharedKey    string `json:"presharedKey"`
 	PrivateKey      string `json:"privateKey"`
 }
 
@@ -117,6 +118,13 @@ func serve() error {
 		peerHex,
 		config.Endpoint,
 	)
+	if config.PresharedKey != "" {
+		presharedHex, err := wireGuardKeyHex(config.PresharedKey)
+		if err != nil {
+			return fmt.Errorf("invalid preshared key: %w", err)
+		}
+		wgConfig += fmt.Sprintf("preshared_key=%s\n", presharedHex)
+	}
 	if err := dev.IpcSet(wgConfig); err != nil {
 		return fmt.Errorf("configure WireGuard: %w", err)
 	}
