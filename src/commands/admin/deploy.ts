@@ -25,7 +25,7 @@ export function registerDeploy(admin: Command, getCtx: () => AdminContext): void
     .command("deploy")
     .description("deployment helpers")
     .option("--secrets", "upload local secrets to every swarm node and the db node")
-    .option("--model-listing", "upload secrets/models to every swarm node and restart the services that read it")
+    .option("--model-listing", "upload secrets/models to every swarm node and restart the services that load models at startup")
     .option("--remove-stack", "remove the swarm-1 stack and wait for its services")
     .option("--checkout", "update the checkout on every swarm node without deploying services")
     .option("--stack", "update the checkout on every swarm node, then deploy the swarm-1 stack on the manager")
@@ -99,8 +99,9 @@ export function registerDeploy(admin: Command, getCtx: () => AdminContext): void
             throw new Error(`models upload failed for ${n.ip} (exit ${rc})`)
           }
         }
-        // They read the files once at startup, so restart them.
-        for (const service of ["billing", "billing_worker", "connectors"]) {
+        // They read the files, or for model_list the "Models" table, once at
+        // startup, so restart them.
+        for (const service of ["billing", "billing_worker", "connectors", "model_list"]) {
           console.log(`[model-listing] restarting swarm-1_${service}`)
           const rc = await run("ssh", [...SSH_OPTS, "-i", key, at, `${docker} service update --force swarm-1_${service}`])
           if (rc !== 0) {
