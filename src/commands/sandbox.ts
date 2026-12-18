@@ -614,7 +614,7 @@ async function egressSet(host: string, action: string, publicKey?: string): Prom
 }
 
 export function registerSandbox(program: Command): void {
-  const sandbox = program.command("sandbox").description("manage HighClaws sandboxes")
+  const sandbox = program.command("sandbox").description("manage sandboxes")
 
   sandbox
     .command("ls")

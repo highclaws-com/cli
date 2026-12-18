@@ -36,7 +36,7 @@ export function registerAuth(program: Command): void {
 
   auth
     .command("login")
-    .description(`log in through ${APP_DOMAIN}`)
+    .description("log in through the browser")
     .action(async () => {
       console.log(`Open this URL in your browser:\n${LOGIN_URL}`)
       const [token] = await askSecrets(["Paste login code"])
