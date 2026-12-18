@@ -58,6 +58,7 @@ interface NewOptions extends OutputOptions {
   name: string
   model?: string
   customBaseUrl?: string
+  apiMode?: string
   authMethod: string
   key: string[]
   keyFile?: string
@@ -81,6 +82,7 @@ async function create(kind: string, options: NewOptions): Promise<void> {
     provider: options.provider,
     model_id: options.model,
     custom_base_url: options.customBaseUrl,
+    api_mode: options.apiMode,
     auth_method: options.authMethod,
     key
   })
@@ -195,6 +197,7 @@ export function registerConnector(program: Command): void {
     .requiredOption("--name <name>", "name shown in lists")
     .option("--model <model-id>", "models only: the provider's model ID")
     .option("--custom-base-url <url>", "models only: endpoint that replaces the provider's own")
+    .option("--api-mode <mode>", "models only: chat_completions or codex_responses")
     .option("--auth-method <method>", "token, oauth_codex or oauth_xai", "token")
     .option(
       "--key <field>",
