@@ -416,8 +416,8 @@ sleep 3
 echo "$PSK" | hc sandbox egress set $HOST on --public-key $(cat "$KEY") --preshared-key
 ```
 
-If `hc sandbox egress get <host>` shows no `has_preshared_key`, the sandbox does
-not support a preshared key: leave out both `--preshared-key` options.
+A sandbox that predates preshared keys ignores them: leave out both
+`--preshared-key` options for it.
 
 ### Disable
 

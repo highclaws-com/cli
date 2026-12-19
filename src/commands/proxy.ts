@@ -40,7 +40,7 @@ async function proxy(
   ]
   if (labels.length || options.presharedKey) {
     const answers = await askSecrets([
-      ...labels, "WireGuard Preshared Key (empty if the web UI shows none)"
+      ...labels, "WireGuard Preshared Key (empty to go without one)"
     ])
     if (!endpoint) endpoint = answers.shift()
     if (!serverPublicKey) serverPublicKey = answers.shift()
