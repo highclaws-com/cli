@@ -25,6 +25,12 @@ jobs:
           CGO_ENABLED=0 GOOS=darwin GOARCH=amd64 go build -tags with_utls -o ../dist/hc-proxy-mac-x64 .
           CGO_ENABLED=0 GOOS=darwin GOARCH=arm64 go build -tags with_utls -o ../dist/hc-proxy-mac-arm64 .
           CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -tags with_utls -o ../dist/hc-proxy-win.exe .
+      - run: |
+          go -C proxy-helper mod vendor
+          go -C gui mod vendor
+          npm ci --omit=dev
+          find . -iname 'LICENSE*' -o -iname 'COPYING*' -o -iname 'NOTICE*' |
+            tar -czf dist/licenses.tar.gz -T -
       - uses: actions/upload-artifact@v4
         with:
           name: proxy-helper
@@ -81,6 +87,7 @@ jobs:
           ldd "$gui" | awk '/lib(ayatana|dbusmenu)/ {print $3}' | xargs -r cp -L -t "$lib"
           for so in "$lib"/*; do patchelf --set-rpath '$ORIGIN' "$so"; done
           patchelf --set-rpath '$ORIGIN/lib' "$gui"
+          cp -r /usr/share/doc/lib{ayatana,dbusmenu}* "$lib/"
       - uses: actions/upload-artifact@v4
         with:
           name: gui-${{ matrix.os }}
@@ -152,6 +159,7 @@ jobs:
             mv hc-$platform$ext $bin/hc$ext
             mv hc-proxy-$platform$ext $bin/hc-proxy$ext
             chmod +x $bin/hc*
+            cp licenses.tar.gz $platform/
             if [[ $platform == mac-* ]]; then
               ln -s hc-gui.app/Contents/MacOS/hc $platform/hc
               ln -s hc-gui.app/Contents/MacOS/hc-proxy $platform/hc-proxy

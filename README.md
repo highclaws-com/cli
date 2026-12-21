@@ -388,3 +388,9 @@ Swarm service to the latest image for its configured tag.
 ```sh
 hc admin deploy --services ui_landing ui_console
 ```
+
+## License
+
+The source code is MIT-licensed. The built `hc-proxy` program links sing-box,
+so it is licensed under GPL-3.0-or-later. Each download includes the
+third-party licenses in `licenses.tar.gz`.
