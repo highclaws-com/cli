@@ -58,17 +58,6 @@ export function registerDeploy(admin: Command, getCtx: () => AdminContext): void
         if (!fs.existsSync(path.join(root, "secrets", "config.env"))) {
           throw new Error(`missing ${path.join(root, "secrets", "config.env")}; refusing to upload an incomplete secrets bundle`)
         }
-        for (const [i, n] of (adminConfig.pve ?? []).entries()) {
-          console.log(`[secrets] pve ${i + 1}: saving secrets from ${n.ip} as ${n.ssh_usr}`)
-          const rc = await run(
-            "./scripts/pve_save_secrets.sh",
-            [n.ssh_usr, n.ip],
-            { cwd: root, env: { PVE_KEY: path.join(root, n.ssh_key) } }
-          )
-          if (rc !== 0) {
-            throw new Error(`pve save secrets failed for ${n.ip} (exit ${rc})`)
-          }
-        }
         // Every swarm node, not just the manager: services such as rq_worker
         // run on any node and bind-mount secrets from that node's disk.
         const targets = [

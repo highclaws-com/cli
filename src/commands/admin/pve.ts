@@ -10,6 +10,7 @@ interface PveOptions {
   updateFirewall?: boolean
   baseImages?: boolean
   removeNodeVm?: string
+  fetchSecrets?: boolean
 }
 
 const DEFAULT_URL_PREFIX = "https://cloud.debian.org/images/cloud"
@@ -99,8 +100,10 @@ export function registerPve(admin: Command, getCtx: () => AdminContext): void {
     .option("--update-firewall", "apply the pve firewall whitelisting all swarm nodes")
     .option("--base-images", "interactively pick the debian base image and save it to cli.json")
     .option("--remove-node-vm <node_id>", "destroy the VM matching a sandbox node_id")
+    .option("--fetch-secrets", "save generated secrets from every PVE host locally")
     .action(async (opts: PveOptions) => {
-      if (!opts.proxmox && !opts.updateFirewall && !opts.baseImages && !opts.removeNodeVm) {
+      if (!opts.proxmox && !opts.updateFirewall && !opts.baseImages &&
+          !opts.removeNodeVm && !opts.fetchSecrets) {
         pve.outputHelp()
         return
       }
@@ -112,6 +115,20 @@ export function registerPve(admin: Command, getCtx: () => AdminContext): void {
       if (opts.baseImages) {
         await baseImages(getCtx)
         return
+      }
+
+      if (opts.fetchSecrets) {
+        for (const [i, n] of adminConfig.pve.entries()) {
+          console.log(`[fetch-secrets] pve ${i + 1}: saving secrets from ${n.ip} as ${n.ssh_usr}`)
+          const rc = await run(
+            "./scripts/pve_save_secrets.sh",
+            [n.ssh_usr, n.ip],
+            { cwd: root, env: { PVE_KEY: path.join(root, n.ssh_key) } }
+          )
+          if (rc !== 0) {
+            throw new Error(`pve save secrets failed for ${n.ip} (exit ${rc})`)
+          }
+        }
       }
 
       if (opts.removeNodeVm) {
