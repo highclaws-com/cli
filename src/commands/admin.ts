@@ -1,6 +1,7 @@
 import { Command } from "commander"
 import { AdminContext, loadAdminContext } from "../config"
 import { registerBackup } from "./admin/backup"
+import { registerCa } from "./admin/ca"
 import { registerDashboard } from "./admin/dashboard"
 import { registerDb } from "./admin/db"
 import { registerDeploy } from "./admin/deploy"
@@ -33,6 +34,7 @@ export function registerAdmin(program: Command): void {
     return loaded
   }
   registerBackup(admin, getCtx)
+  registerCa(admin, getCtx)
   registerDashboard(admin, getCtx)
   registerDb(admin, getCtx)
   registerDeploy(admin, getCtx)
