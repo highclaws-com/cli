@@ -4,7 +4,8 @@ import readline from "node:readline/promises"
 import { Command } from "commander"
 import { AdminContext } from "../../config"
 import { escapeShell, run, runCapture, SSH_OPTS } from "../../exec"
-import { swarmExec } from "../../swarm-exec"
+import { printRows } from "../../output"
+import { ssh, swarmExec } from "../../swarm-exec"
 
 interface PveOptions {
   proxmox?: boolean
@@ -13,6 +14,7 @@ interface PveOptions {
   removeNodeVm?: string
   fetchSecrets?: boolean
   toggleDraining?: string
+  status?: boolean
 }
 
 const DEFAULT_URL_PREFIX = "https://cloud.debian.org/images/cloud"
@@ -104,9 +106,10 @@ export function registerPve(admin: Command, getCtx: () => AdminContext): void {
     .option("--remove-node-vm <node_id>", "destroy the VM matching a sandbox node_id")
     .option("--fetch-secrets", "save generated secrets from every PVE host locally")
     .option("--toggle-draining <n>", "switch host <n> of --proxmox between online and draining (no new sandboxes)")
+    .option("--status", "show whether each host is online or draining, its running sandboxes, and usage")
     .action(async (opts: PveOptions) => {
       if (!opts.proxmox && !opts.updateFirewall && !opts.baseImages &&
-          !opts.removeNodeVm && !opts.fetchSecrets && !opts.toggleDraining) {
+          !opts.removeNodeVm && !opts.fetchSecrets && !opts.toggleDraining && !opts.status) {
         pve.outputHelp()
         return
       }
@@ -182,6 +185,39 @@ export function registerPve(admin: Command, getCtx: () => AdminContext): void {
           throw new Error(`toggle draining failed for ${target.ip} (exit ${code})`)
         }
         console.log(stdout)
+      }
+
+      if (opts.status) {
+        const { code, stdout } = await swarmExec(
+          getCtx(), "admission",
+          "curl -fsS http://localhost:8000/api/v1/host/state -H 'X-User-Uid: 1'"
+        )
+        if (code !== 0) {
+          throw new Error(`host status lookup failed (exit ${code})`)
+        }
+        const state = JSON.parse(stdout)
+        const rows = []
+        for (const [i, n] of adminConfig.pve.entries()) {
+          const vms = await ssh(root, n, "qm list")
+          if (vms.code !== 0) {
+            throw new Error(`VM listing failed on ${n.ip} (exit ${vms.code})`)
+          }
+          const sandboxes = vms.stdout.split("\n").filter((line) => line.includes(" selfhost-"))
+          const running = sandboxes.filter((line) => line.includes(" running "))
+          const usage = state.usage[n.ip]
+          let load = ["-", "-", "-"]
+          if (usage?.ram !== undefined) {
+            const { ram, disk } = state.capacity[n.ip].capacity
+            load = [
+              `${usage.ram.toFixed()}/${ram.toFixed()}`,
+              `${usage.disk.toFixed()}/${disk.toFixed()}`,
+              `${(usage.cpu * 100).toFixed()}%`
+            ]
+          }
+          rows.push([i + 1, n.ip, state.status[n.ip], sandboxes.length, running.length, ...load])
+        }
+        printRows(["N", "HOST", "STATUS", "SANDBOXES", "RUNNING", "RAM GiB", "DISK GiB", "CPU"], rows)
+        console.log(`${state.total_free_units} of ${state.total_units} units free`)
       }
 
       if (opts.proxmox) {
