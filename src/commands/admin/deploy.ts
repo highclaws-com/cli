@@ -15,7 +15,7 @@ interface DeployOptions {
   secrets?: boolean
   modelListing?: boolean
   updateFirewall?: boolean
-  pveImage?: boolean
+  pveImage?: string | true
   bindMountServices?: boolean
   recoverSandboxProxies?: boolean
 }
@@ -32,7 +32,7 @@ export function registerDeploy(admin: Command, getCtx: () => AdminContext): void
     .option("--services <names...>", "update services to their latest images, e.g. admission ui_landing")
     .option("--portainer", "deploy portainer on the manager swarm node and open the local tunnel")
     .option("--update-firewall", "apply the firewall to all swarm nodes")
-    .option("--pve-image", "print and, after confirmation, run the pve_template_roll.sh commands for the saved base image")
+    .option("--pve-image [n]", "build the VM template on all PVE hosts, or only on host [n] of `hc admin pve --proxmox`")
     .option("--bind-mount-services", "force update swarm services that depend on host bind mounts")
     .option("--recover-sandbox-proxies", "recreate sandbox gateway routes from the database, via an rq_api task")
     .action(async (opts: DeployOptions) => {
@@ -245,17 +245,18 @@ export function registerDeploy(admin: Command, getCtx: () => AdminContext): void
 
       if (opts.pveImage) {
         const img = adminConfig.pve_base_image
-        const targets = adminConfig.pve ?? []
+        const targets = [...(adminConfig.pve ?? []).entries()]
+          .filter(([i]) => opts.pveImage === true || i + 1 === Number(opts.pveImage))
         if (targets.length === 0) {
-          throw new Error("no 'pve' entries in secrets/cli.json")
+          throw new Error("no matching 'pve' entries in secrets/cli.json")
         }
         if (!img?.url_prefix || !img.url_path || !img.url_img) {
           throw new Error("no pve_base_image saved")
         }
         const url = `${img.url_prefix}/${img.url_path}/${img.url_img}`
-        targets.forEach((n, i) => {
+        for (const [i, n] of targets) {
           console.log(`\x1b[1;32m [${i + 1}] ./scripts/pve_template_roll.sh ${n.ip} ${url} \x1b[0m`)
-        })
+        }
         const rl = readline.createInterface({ input: process.stdin, output: process.stdout })
         let answer
         try {
@@ -270,7 +271,7 @@ export function registerDeploy(admin: Command, getCtx: () => AdminContext): void
           console.log("skipped, nothing ran")
           return
         }
-        for (const [i, n] of targets.entries()) {
+        for (const [i, n] of targets) {
           console.log(`[pve-image ${i + 1}] rolling template on ${n.ip}`)
           const rc = await run(
             "./scripts/pve_template_roll.sh",
