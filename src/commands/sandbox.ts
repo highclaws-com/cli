@@ -466,9 +466,13 @@ async function getEndpoint(id: string, clientName: string): Promise<void> {
   console.log(await tunnelEndpoint(id, clientName))
 }
 
-async function lsClients(id: string, options: OutputOptions): Promise<void> {
+export async function listClients(id: string): Promise<any> {
   const row = await findSandbox(id)
-  const data = await apiJson(`${hostBase(sandboxHost(row)!)}/mgr/api/v1/ssh/clients`)
+  return apiJson(`${hostBase(sandboxHost(row)!)}/mgr/api/v1/ssh/clients`)
+}
+
+async function lsClients(id: string, options: OutputOptions): Promise<void> {
+  const data = await listClients(id)
   output(options, data, () => printRows(
     ["CLIENT", "PORT", "CONNECTED"],
     data.clients.map((c: any) => [c.name, c.port, c.connected ? "yes" : "no"])

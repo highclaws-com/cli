@@ -345,8 +345,9 @@ hc safe-expose --id <id> my-laptop
 ```
 
 It saves the endpoint for that sandbox ID and tunnel name and reuses it on
-reconnect. Use `--reset` to fetch a replacement. Retries wait 1s, 2s, 4s…
-up to 10 min. Stop it:
+reconnect. If the key was rotated, it fetches the new endpoint, which needs a
+valid login. It exits if the computer was removed while connected. Use `--reset`
+to fetch a replacement yourself. Retries wait 1s, 2s, 4s… up to 10 min. Stop it:
 
 ```sh
 pkill -f safe-expose

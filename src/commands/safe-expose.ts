@@ -8,7 +8,7 @@ import { Command } from "commander"
 import { USER_CACHE_DIR, USER_CONFIG_PATH, getUserConfig, updateUserConfig } from "../config"
 import { run, siblingBin } from "../exec"
 import { askSecrets } from "../output"
-import { sandboxIdByName, tunnelEndpoint } from "./sandbox"
+import { listClients, sandboxIdByName, tunnelEndpoint } from "./sandbox"
 
 // Sandbox TCP port of the SSH server that accepts the reverse forward.
 const REVERSE_SSH_PORT = 2022
@@ -53,8 +53,13 @@ async function safeExpose(
       console.error(`Saved endpoint to ${USER_CONFIG_PATH}`)
     })
   }
+  const name = tunnel ?? hostname
   let sandboxId = options.id ? sandbox : undefined
   let endpoint: string | undefined
+  // True once this run has logged in to the sandbox, even if the tunnel dropped since.
+  let connected = false
+  // True if the sandbox refused our key on the last attempt.
+  let denied = false
   let wait = 1000
   while (true) {
     try {
@@ -63,16 +68,46 @@ async function safeExpose(
       if (sandboxId === undefined) {
         sandboxId = await sandboxIdByName(sandbox)
       }
-      const key = `${sandboxId}:${tunnel ?? hostname}`
+      const key = `${sandboxId}:${name}`
       // --reset skips the saved endpoint. Reconnects reuse the endpoint already in memory.
       if (!endpoint && !options.reset) endpoint = getUserConfig("reverse_ssh")?.[key]
       if (!endpoint) {
-        endpoint = await tunnelEndpoint(sandboxId, tunnel ?? hostname)
-        updateUserConfig("reverse_ssh", { ...getUserConfig("reverse_ssh"), [key]: endpoint })
+        // No key yet (first connection, or --reset): add this computer and get its key.
+        endpoint = await fetchEndpoint(sandboxId, name, key)
+      } else if (denied) {
+        // Reset now, so if a request below fails (e.g. login expired), the next
+        // retry tries the saved key again.
+        denied = false
+        if (connected) {
+          // The key worked earlier in this run, so the user just changed something.
+          const { clients } = await listClients(sandboxId)
+          if (clients.some((c: any) => c.name === name)) {
+            // The user rotated the key: get the new one.
+            endpoint = await fetchEndpoint(sandboxId, name, key)
+          } else {
+            // The user removed this computer: exit, so it stays removed.
+            console.error(`${name} was removed from the sandbox`)
+            return
+          }
+        } else {
+          // The key saved by an earlier run no longer works, and the user wants to
+          // connect: get the current key. This adds the computer again if it was removed.
+          endpoint = await fetchEndpoint(sandboxId, name, key)
+        }
+      } else {
+        // The key was not refused, e.g. the network dropped: keep using the saved key.
       }
       // SSH login resets the retry delay. If the tunnel drops, the loop starts it again.
-      await runTunnel(helper, endpoint, () => { wait = 1000 },
-        createHash("sha256").update(key).digest("hex"))
+      await runTunnel(
+        helper,
+        endpoint,
+        () => {
+          wait = 1000
+          connected = true
+        },
+        () => { denied = true },
+        createHash("sha256").update(key).digest("hex")
+      )
     } catch (e) {
       console.error(`error: ${(e as Error).message}`)
     }
@@ -82,12 +117,18 @@ async function safeExpose(
   }
 }
 
+async function fetchEndpoint(sandboxId: string, name: string, key: string): Promise<string> {
+  const endpoint = await tunnelEndpoint(sandboxId, name)
+  updateUserConfig("reverse_ssh", { ...getUserConfig("reverse_ssh"), [key]: endpoint })
+  return endpoint
+}
+
 // One SSH run of the tunnel. Ctrl+C or SIGTERM stops ssh and exits.
 // The endpoint decodes to JSON with the client's SSH key ("key"), the sandbox
 // host key ("host_key"), and the client's sandbox port ("port"). `onLogin` is
 // called once ssh logs in, and again when it ends without error.
 async function runTunnel(
-  helper: string, endpoint: string, onLogin?: () => void, namespace = ""
+  helper: string, endpoint: string, onLogin?: () => void, onDenied?: () => void, namespace = ""
 ): Promise<void> {
   const helperPath = helper.split(path.sep).join("/")
   const quotedHelper = process.platform === "win32"
@@ -146,6 +187,7 @@ async function runTunnel(
   child.stderr!.on("data", (chunk) => {
     process.stderr.write(chunk)
     if (String(chunk).includes("Authenticated to ")) save()
+    if (String(chunk).includes("Permission denied (publickey")) onDenied?.()
     if (String(chunk).includes("remote port forwarding failed")) remoteForwardFailed = true
   })
   let interrupted = false
