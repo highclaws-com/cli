@@ -29,14 +29,37 @@ export function registerSwarm(admin: Command, getCtx: () => AdminContext): void 
         ["deploy", "--secrets"],
         ["deploy", "--checkout"],
         ["deploy", "--bind-mount-services"],
-        ["deploy", "--update-firewall"]
+        ["swarm", "update-firewall"]
       ]
       for (const args of commands) {
         console.log(`hc admin ${args.join(" ")}`)
         const command = new Command()
         registerPve(command, getCtx)
         registerDeploy(command, getCtx)
+        registerSwarm(command, getCtx)
         await command.parseAsync(args, { from: "user" })
+      }
+    })
+
+  swarmCommand
+    .command("update-firewall")
+    .description("apply the firewall to all swarm nodes")
+    .action(async () => {
+      const { root, adminConfig } = getCtx()
+      const swarm = adminConfig.swarm ?? []
+      if (swarm.length === 0) {
+        throw new Error("no 'swarm' entries in secrets/cli.json")
+      }
+      for (const n of swarm) {
+        console.log(`[firewall] applying on ${n.ip} as ${n.ssh_usr}`)
+        const rc = await run(
+          "./scripts/pve_firewall.sh",
+          [n.ssh_usr, n.ip],
+          { cwd: root, env: { PVE_KEY: path.join(root, n.ssh_key) } }
+        )
+        if (rc !== 0) {
+          throw new Error(`firewall failed for ${n.ip} (exit ${rc})`)
+        }
       }
     })
 

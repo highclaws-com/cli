@@ -14,7 +14,6 @@ interface DeployOptions {
   services?: string[]
   secrets?: boolean
   modelListing?: boolean
-  updateFirewall?: boolean
   pveImage?: string | true
   bindMountServices?: boolean
   recoverSandboxProxies?: boolean
@@ -31,13 +30,12 @@ export function registerDeploy(admin: Command, getCtx: () => AdminContext): void
     .option("--stack", "update the checkout on every swarm node, then deploy the swarm-1 stack on the manager")
     .option("--services <names...>", "update services to their latest images, e.g. admission ui_landing")
     .option("--portainer", "deploy portainer on the manager swarm node and open the local tunnel")
-    .option("--update-firewall", "apply the firewall to all swarm nodes")
     .option("--pve-image [n]", "build the VM template on all PVE hosts, or only on host [n] of `hc admin pve --proxmox`")
     .option("--bind-mount-services", "force update swarm services that depend on host bind mounts")
     .option("--recover-sandbox-proxies", "recreate sandbox gateway routes from the database, via an rq_api task")
     .action(async (opts: DeployOptions) => {
       if (!opts.portainer && !opts.removeStack && !opts.checkout &&
-          !opts.stack && !opts.secrets && !opts.modelListing && !opts.updateFirewall && !opts.pveImage &&
+          !opts.stack && !opts.secrets && !opts.modelListing && !opts.pveImage &&
           !opts.bindMountServices && !opts.recoverSandboxProxies && !opts.services) {
         deploy.outputHelp()
         return
@@ -280,24 +278,6 @@ export function registerDeploy(admin: Command, getCtx: () => AdminContext): void
           )
           if (rc !== 0) {
             throw new Error(`pve template roll failed for ${n.ip} (exit ${rc})`)
-          }
-        }
-      }
-
-      if (opts.updateFirewall) {
-        const swarm = adminConfig.swarm ?? []
-        if (swarm.length === 0) {
-          throw new Error("no 'swarm' entries in secrets/cli.json")
-        }
-        for (const n of swarm) {
-          console.log(`[firewall] applying on ${n.ip} as ${n.ssh_usr}`)
-          const rc = await run(
-            "./scripts/pve_firewall.sh",
-            [n.ssh_usr, n.ip],
-            { cwd: root, env: { PVE_KEY: path.join(root, n.ssh_key) } }
-          )
-          if (rc !== 0) {
-            throw new Error(`firewall failed for ${n.ip} (exit ${rc})`)
           }
         }
       }
