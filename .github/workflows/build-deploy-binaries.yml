@@ -45,13 +45,6 @@ jobs:
             build: go build -o ../dist/linux-x64/hc-gui .
           - os: ubuntu-24.04-arm
             build: go build -o ../dist/linux-arm64/hc-gui .
-          - os: macos-latest
-            build: |
-              export MACOSX_DEPLOYMENT_TARGET=12.0
-              GOARCH=arm64 go build \
-                -o ../dist/mac-arm64/hc-gui.app/Contents/MacOS/hc-gui .
-              CGO_ENABLED=1 GOARCH=amd64 go build \
-                -o ../dist/mac-x64/hc-gui.app/Contents/MacOS/hc-gui .
           - os: windows-latest
             build: |
               go run github.com/tc-hib/go-winres@v0.3.3 simply \
@@ -71,13 +64,6 @@ jobs:
       - working-directory: gui
         shell: bash
         run: ${{ matrix.build }}
-      - if: runner.os == 'macOS'
-        run: |
-          for app in dist/mac-*/hc-gui.app; do
-            mkdir "$app/Contents/Resources"
-            cp gui/Info.plist "$app/Contents/"
-            cp assets/hc.icns "$app/Contents/Resources/"
-          done
       - if: runner.os == 'Linux'
         working-directory: dist
         run: |
@@ -93,8 +79,64 @@ jobs:
           name: gui-${{ matrix.os }}
           path: dist/*
 
-  build-cli:
+  reuse-gui-mac:
+    runs-on: ubuntu-latest
+    outputs:
+      reused: ${{ steps.reuse.outputs.reused }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: reuse
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if git diff --quiet latest HEAD -- \
+            gui assets .github/workflows/build-deploy-binaries.yml
+          then
+            gh release download latest --pattern 'hc-mac-*.zip'
+            mkdir dist
+            for platform in mac-arm64 mac-x64; do
+              unzip -q "hc-$platform.zip" 'hc-gui.app/*' -d "dist/$platform"
+            done
+            echo reused=true >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.reuse.outputs.reused
+        uses: actions/upload-artifact@v4
+        with:
+          name: gui-mac
+          path: dist/*
+
+  build-gui-mac:
+    needs: reuse-gui-mac
+    if: ${{ !needs.reuse-gui-mac.outputs.reused }}
     runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: gui/go.mod
+          cache-dependency-path: gui/go.sum
+      - working-directory: gui
+        run: |
+          export MACOSX_DEPLOYMENT_TARGET=12.0
+          GOARCH=arm64 go build \
+            -o ../dist/mac-arm64/hc-gui.app/Contents/MacOS/hc-gui .
+          CGO_ENABLED=1 GOARCH=amd64 go build \
+            -o ../dist/mac-x64/hc-gui.app/Contents/MacOS/hc-gui .
+      - run: |
+          for app in dist/mac-*/hc-gui.app; do
+            mkdir "$app/Contents/Resources"
+            cp gui/Info.plist "$app/Contents/"
+            cp assets/hc.icns "$app/Contents/Resources/"
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: gui-mac
+          path: dist/*
+
+  build-cli:
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: oven-sh/setup-bun@v2
@@ -107,10 +149,7 @@ jobs:
       - run: npm ci
       - run: npm run build
       - run: npm run bin:linux && npm run bin:mac
-      - run: |
-          codesign --force --sign - dist/hc-mac-x64
-          codesign --force --sign - dist/hc-mac-arm64
-          ./dist/hc-mac-arm64 --help
+      - run: ./dist/hc-linux-x64 --help
       - uses: actions/upload-artifact@v4
         with:
           name: cli-unix
@@ -141,8 +180,18 @@ jobs:
           path: dist/*
 
   release-cli:
-    needs: [build-cli, build-cli-windows, build-gui, build-proxy-helper]
-    runs-on: macos-latest
+    needs:
+      - build-cli
+      - build-cli-windows
+      - build-gui
+      - build-gui-mac
+      - build-proxy-helper
+      - reuse-gui-mac
+    if: >-
+      !cancelled() &&
+      !contains(needs.*.result, 'failure') &&
+      !contains(needs.*.result, 'cancelled')
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
         with:
@@ -150,7 +199,6 @@ jobs:
           merge-multiple: true
       - working-directory: binaries
         run: |
-          mkdir ../dist
           for platform in */; do
             platform=${platform%/}
             ext=
@@ -167,9 +215,19 @@ jobs:
             if [[ $platform == mac-* ]]; then
               ln -s hc-gui.app/Contents/MacOS/hc $platform/hc
               ln -s hc-gui.app/Contents/MacOS/hc-proxy $platform/hc-proxy
-              codesign --force --sign - $bin/hc $bin/hc-proxy
-              codesign --force --sign - $platform/hc-gui.app
             fi
+          done
+      - uses: indygreg/apple-code-sign-action@v1
+        with:
+          input_path: binaries/mac-arm64/hc-gui.app
+      - uses: indygreg/apple-code-sign-action@v1
+        with:
+          input_path: binaries/mac-x64/hc-gui.app
+      - working-directory: binaries
+        run: |
+          mkdir ../dist
+          for platform in */; do
+            platform=${platform%/}
             if [[ $platform == linux-* ]]; then
               (cd "$platform" && tar -czf "../../dist/hc-$platform.tar.gz" *)
             else
