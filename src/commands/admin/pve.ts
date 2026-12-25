@@ -4,6 +4,7 @@ import readline from "node:readline/promises"
 import { Command } from "commander"
 import { AdminContext } from "../../config"
 import { escapeShell, run, runCapture, SSH_OPTS } from "../../exec"
+import { swarmExec } from "../../swarm-exec"
 
 interface PveOptions {
   proxmox?: boolean
@@ -11,6 +12,7 @@ interface PveOptions {
   baseImages?: boolean
   removeNodeVm?: string
   fetchSecrets?: boolean
+  toggleDraining?: string
 }
 
 const DEFAULT_URL_PREFIX = "https://cloud.debian.org/images/cloud"
@@ -101,9 +103,10 @@ export function registerPve(admin: Command, getCtx: () => AdminContext): void {
     .option("--base-images", "interactively pick the debian base image and save it to cli.json")
     .option("--remove-node-vm <node_id>", "destroy the VM matching a sandbox node_id")
     .option("--fetch-secrets", "save generated secrets from every PVE host locally")
+    .option("--toggle-draining <n>", "switch host <n> of --proxmox between online and draining (no new sandboxes)")
     .action(async (opts: PveOptions) => {
       if (!opts.proxmox && !opts.updateFirewall && !opts.baseImages &&
-          !opts.removeNodeVm && !opts.fetchSecrets) {
+          !opts.removeNodeVm && !opts.fetchSecrets && !opts.toggleDraining) {
         pve.outputHelp()
         return
       }
@@ -164,6 +167,21 @@ export function registerPve(admin: Command, getCtx: () => AdminContext): void {
           return
         }
         throw new Error(`no PVE VM found with name ${name}`)
+      }
+
+      if (opts.toggleDraining) {
+        const target = adminConfig.pve[Number(opts.toggleDraining) - 1]
+        if (!target) {
+          throw new Error("no matching 'pve' entry in secrets/cli.json")
+        }
+        const { code, stdout } = await swarmExec(
+          getCtx(), "admission",
+          `curl -fsS -X POST http://localhost:8000/api/v1/host/toggle-status/${target.ip} -H 'X-User-Uid: 1'`
+        )
+        if (code !== 0) {
+          throw new Error(`toggle draining failed for ${target.ip} (exit ${code})`)
+        }
+        console.log(stdout)
       }
 
       if (opts.proxmox) {
