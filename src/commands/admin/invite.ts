@@ -33,7 +33,7 @@ export function registerInvite(admin: Command, getCtx: () => AdminContext): void
       })
       const { code: rc, stdout } = await swarmExec(
         getCtx(), "admission",
-        `curl -fsS -X POST http://localhost:8000/api/v1/code/generate` +
+        `curl -fsS -X POST http://localhost:8000/internal/code/generate` +
           ` -H 'X-User-Uid: 1' -H 'Content-Type: application/json' -d ${escapeShell(payload)}`
       )
       if (rc !== 0) {

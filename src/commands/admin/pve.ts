@@ -179,7 +179,7 @@ export function registerPve(admin: Command, getCtx: () => AdminContext): void {
         }
         const { code, stdout } = await swarmExec(
           getCtx(), "admission",
-          `curl -fsS -X POST http://localhost:8000/api/v1/host/toggle-status/${target.ip} -H 'X-User-Uid: 1'`
+          `curl -fsS -X POST http://localhost:8000/internal/host/toggle-status/${target.ip} -H 'X-User-Uid: 1'`
         )
         if (code !== 0) {
           throw new Error(`toggle draining failed for ${target.ip} (exit ${code})`)
@@ -190,7 +190,7 @@ export function registerPve(admin: Command, getCtx: () => AdminContext): void {
       if (opts.status) {
         const { code, stdout } = await swarmExec(
           getCtx(), "admission",
-          "curl -fsS http://localhost:8000/api/v1/host/state -H 'X-User-Uid: 1'"
+          "curl -fsS http://localhost:8000/internal/host/state -H 'X-User-Uid: 1'"
         )
         if (code !== 0) {
           throw new Error(`host status lookup failed (exit ${code})`)
