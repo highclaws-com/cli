@@ -143,7 +143,7 @@ export function registerJwt(admin: Command, getCtx: () => AdminContext): void {
       console.log(`Generating JWT for UID ${uid}...`)
       const { code, stdout } = await swarmExec(
         getCtx(), "rq_api",
-        `curl -fsS http://localhost:8000/api/v1/jwt/${uid} -H 'X-User-Uid: 1'`
+        `curl -fsS http://localhost:8000/internal/jwt/${uid} -H 'X-User-Uid: 1'`
       )
       if (code !== 0) {
         throw new Error(`JWT generation failed (exit ${code})`)
