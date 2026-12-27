@@ -308,7 +308,8 @@ async function updateAgents(
   const agents = (await change((await apiJson(url)).agents)).map((agent) => ({
     id: agent.id,
     display_name: agent.display_name,
-    model_rid: agent.model_rid
+    model_rid: agent.model_rid,
+    model_id: agent.model?.model_id
   }))
   const data = await apiJson(url, "PUT", { agents })
   await waitJob(data.reload_job_id)
@@ -361,9 +362,16 @@ async function bind(
     data = await updateAgents(id, (agents) => {
       // A Map keeps each agent's place; a new agent goes last.
       const byId = new Map(agents.map((agent) => [agent.id, agent]))
-      for (const { agentId, name, ids } of bindings) {
+      for (const { agentId, name, ids: model_rid } of bindings) {
+        const agent = byId.get(agentId)
+        const model = String(agent?.model_rid) === model_rid ? agent.model : null
         // An empty name or model means none.
-        byId.set(agentId, { id: agentId, display_name: name || null, model_rid: ids || null })
+        byId.set(agentId, {
+          id: agentId,
+          display_name: name || null,
+          model_rid: model_rid || null,
+          model
+        })
       }
       return [...byId.values()]
     })
