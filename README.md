@@ -1,8 +1,31 @@
 # hc
 
 > If you are an AI agent, see [AGENTS.md](AGENTS.md).
+>
+> If you are looking for smart phone APP, consider using a 3rd party Android client: https://github.com/yison09/highclaws-phone
 
-HighClaws CLI: A CLI tool for exposing your local machine to HighClaws sandboxes, syncing files, and proxying cloud browser egress, etc.
+A thin desktop tray and CLI tool for exposing your local machine to HighClaws sandboxes, syncing files, and proxying cloud browser egress, etc.
+
+<table>
+  <tr>
+    <td width="31%" align="center" valign="top">
+      <img
+        src="assets/readme-gui-login.png"
+        alt="HighClaws GUI login screen with Open Browser and login code fields"
+      />
+      <br />
+      <b>Sign in with the login code</b>
+    </td>
+    <td width="60%" align="center" valign="top">
+      <img
+        src="assets/readme-gui-connections.png"
+        alt="HighClaws GUI showing hc-hq connected to testbench and front-desk ready to connect"
+      />
+      <br />
+      <b>Connect and disconnect your computers with cloud sandboxes</b>
+    </td>
+  </tr>
+</table>
 
 ## Quick Start
 
